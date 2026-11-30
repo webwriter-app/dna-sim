@@ -8,15 +8,29 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "Interactive simulation of DNA replication, transcription, translation and point mutations.\n\nSettings are persisted as attributes on the element; the lesson (DNA sequence and mutation\ntarget protein) is stored as a JSON data block through `jsonData`. Learner progress is\ntransient and never written to the document. The widget is split into controllers under\n`src/components/` (workspace, navbar, transcription, translation, enzymes, codon drawer,\nmutation menu and edits, reset); each reaches the widget through a host interface.",
+          "description": "Interactive DNA simulation of one gene for molecular-genetics lessons, in four phases. Replication,\nTranscription and Translation: learners pick the right enzyme from a toolkit with distractors\n(helicase, RNA polymerase, ribosome), watch the strand unzip, type the mRNA and add amino acids with a\ncodon wheel. Mutations: they substitute, insert and delete template bases and see the protein change,\noptionally until it matches a target protein. Use one widget per gene or task. The lesson (template\nstrand and target protein) is one child `<script type=\"application/json\" slot=\"data\">`; every\nsetting is an attribute. Learner work is never saved to the document.",
           "name": "WebwriterDnaSimulation",
+          "cssProperties": [
+            {
+              "description": "Text colour of the widget.",
+              "name": "--ww-text-color"
+            },
+            {
+              "description": "Font of the widget.",
+              "name": "--ww-font-family"
+            },
+            {
+              "description": "Colour of the active tab, focus rings and primary buttons.",
+              "name": "--ww-theme-accent-1"
+            }
+          ],
           "cssParts": [
             {
               "description": "The pan and zoom area that shows the strands.",
               "name": "canvas"
             },
             {
-              "description": "The tab and phase bar above the canvas. Theme: text follows `--ww-text-color` and `--ww-font-family`; the active tab, focus rings and primary buttons follow `--ww-theme-accent-1`. Base colours stay fixed because they carry meaning. Keyboard: Tab reaches the toolkit, the canvas, bases (Mutations) and the codon reference. On the canvas, arrow keys pan (Shift for larger steps), plus and minus zoom, 0 or Home recentre. Enter or Space on a toolkit chip places the molecule; on an amino acid it places it on the ribosome (Translation) or adds it to the goal (Mutations). Delete removes a placed enzyme. Print: the controls are hidden; a caption names the phase and the template strand. Files: a FASTA file (`.fasta`, `.fa`) imports as the template strand (first record; RNA is read as DNA; 3 to 2000 bases of A, C, G, T). Export writes the authored strand as `.fasta` (3′ → 5′, named in the header). Target protein and settings are not part of FASTA and stay unchanged on import. Signals: `phase` (string, the open phase), `sequence` (string, the template strand as shown, with a learner's mutations) and `complete` (boolean, every visible phase finished). Effect: `sequence-from` takes a string signal and shows its A, C, G, T letters instead of the authored sequence while it is not empty. Nothing is written to the document.",
+              "description": "The tab and phase bar above the canvas.",
               "name": "navbar"
             }
           ],
@@ -63,15 +77,6 @@
               },
               "static": true,
               "default": "{\".fasta\": \"exportFasta\"}"
-            },
-            {
-              "kind": "field",
-              "name": "effects",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ \"sequence-from\": { label: (widget: {msg: MsgFn}) => widget.msg(\"DNA sequence from\"), connect(this: WebwriterDnaSimulation, source: {get(): unknown}, lifetime: AbortSignal) { this.published.source.set(source) lifetime.addEventListener(\"abort\", () => this.published.source.set(null), {once: true}) }, }, }"
             },
             {
               "kind": "field",
@@ -188,7 +193,7 @@
             {
               "kind": "field",
               "name": "signals",
-              "description": "Public read-only signals, stable for the life of the element.",
+              "description": "The published signals `phase`, `sequence` and `complete`, stable for the life of the element.",
               "readonly": true
             },
             {
@@ -197,12 +202,14 @@
               "type": {
                 "text": "string"
               },
-              "default": "\"Replication\""
+              "default": "\"Replication\"",
+              "description": "The open phase: `Replication`, `Transcription`, `Translation` or `Mutations`. Not saved; change it with `setPhase()`."
             },
             {
               "kind": "field",
               "name": "dnaSequence",
-              "default": "DEFAULT_DNA_SEQUENCE"
+              "default": "DEFAULT_DNA_SEQUENCE",
+              "description": "The template strand shown now: the authored one, a linked one or a learner's edit. Not saved."
             },
             {
               "kind": "field",
@@ -217,85 +224,182 @@
               "name": "lessonDnaSequence",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "Template strand of the lesson, 3′ → 5′, as stored in the data block (`dnaSequence`). Setting it in\nthe editor keeps only A, C, G and T and writes the block; `null` restores the default `TACGAAATT`."
             },
             {
               "kind": "field",
-              "name": "lessonTargetProtein"
+              "name": "lessonTargetProtein",
+              "description": "Target protein of the lesson as stored in the data block (`mutationTargetProtein`): three-letter\namino-acid codes joined by `-`, such as `Met-Val`, or `\"\"`. Setting it in the editor accepts any\nseparator and case; a value with an unknown code is ignored."
             },
             {
               "kind": "field",
               "name": "animationSpeed",
-              "readonly": true
+              "type": {
+                "text": "number"
+              },
+              "description": "Speed factor of the replication, transcription and translation animations, from `0.5` to `2` in\nsteps of 0.1; other values are clamped and rounded.",
+              "default": "1",
+              "readonly": true,
+              "attribute": "animationspeed"
             },
             {
               "kind": "field",
               "name": "phaseSetMode",
-              "readonly": true
+              "type": {
+                "text": "\"all\" | \"custom\""
+              },
+              "description": "Which phases learners see: `all` shows Replication, Transcription, Translation and Mutations;\n`custom` leaves out those switched off with their `hide-enable-…` attribute.",
+              "default": "\"all\"",
+              "readonly": true,
+              "attribute": "phasesetmode"
             },
             {
               "kind": "field",
               "name": "mrnaInputMode",
-              "readonly": true
+              "type": {
+                "text": "\"stepwise\" | \"batch\""
+              },
+              "description": "How learners enter the mRNA in Transcription: `stepwise` checks each base as it is typed; `batch`\nlets them type the whole sequence and checks it on Verify.",
+              "default": "\"stepwise\"",
+              "readonly": true,
+              "attribute": "mrna-input-mode"
             },
             {
               "kind": "field",
               "name": "mrnaBatchVerifyMode",
-              "readonly": true
+              "type": {
+                "text": "\"instant\" | \"sequential\""
+              },
+              "description": "How `batch` input is checked on Verify, once the whole mRNA is typed: `instant` flashes the first\nwrong base; `sequential` animates base by base and stops there. A wrong entry clears the input.",
+              "default": "\"instant\"",
+              "readonly": true,
+              "attribute": "mrna-batch-verify-mode"
             },
             {
               "kind": "field",
               "name": "mutationGoalMode",
-              "readonly": true
+              "type": {
+                "text": "\"sandbox\" | \"target-protein\""
+              },
+              "description": "Task of the Mutations phase: `sandbox` is free editing and never counts as finished;\n`target-protein` shows the data block's `mutationTargetProtein` as the goal, and Verify passes when\nthe strand codes for exactly that chain.",
+              "default": "\"sandbox\"",
+              "readonly": true,
+              "attribute": "mutationgoalmode"
             },
             {
               "kind": "field",
               "name": "mutationTargetProtein",
+              "description": "The target protein of the lesson, as `lessonTargetProtein`.",
               "readonly": true
             },
             {
               "kind": "field",
-              "name": "showInfoCards"
+              "name": "showInfoCards",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An info button on the canvas that shows the next step, such as which codon to match. On by default;\n`hide-info-cards` switches it off. Error alerts, completion messages and the goal still show.",
+              "default": "true",
+              "attribute": "showinfocards"
             },
             {
               "kind": "field",
-              "name": "showSequenceTab"
+              "name": "showSequenceTab",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "The Sequence tab, where learners may type a template strand of their own (not saved). On by default;\n`hide-sequence-tab` switches it off, so learners keep the authored strand.",
+              "default": "true",
+              "attribute": "showsequencetab"
             },
             {
               "kind": "field",
-              "name": "crossPhaseMutations"
+              "name": "crossPhaseMutations",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Mutations edits replace the strand in every phase and reset Transcription and Translation progress.\nOn by default; with `hide-cross-phase-mutations`, edits stay in the Mutations phase.",
+              "default": "true",
+              "attribute": "crossphasemutations"
             },
             {
               "kind": "field",
-              "name": "markCodons"
+              "name": "markCodons",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Dividers between the triplets in Translation and Mutations. On by default; `hide-mark-codons`\nswitches them off.",
+              "default": "true",
+              "attribute": "markcodons"
             },
             {
               "kind": "field",
-              "name": "markStopCodons"
+              "name": "markStopCodons",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Highlights stop codons (display only; translation stops at them either way). On by default;\n`hide-mark-stop-codons` switches it off.",
+              "default": "true",
+              "attribute": "markstopcodons"
             },
             {
               "kind": "field",
-              "name": "canonicalPhaseOrder"
+              "name": "canonicalPhaseOrder",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "When present, a later phase opens only after every earlier visible phase is finished (see the\nnotes); going back always works.",
+              "default": "false",
+              "attribute": "canonicalphaseorder"
             },
             {
               "kind": "field",
-              "name": "allowStudentPan"
+              "name": "allowStudentPan",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether learners may pan and zoom the canvas, as the `allow-student-pan` attribute says."
             },
             {
               "kind": "field",
-              "name": "enableReplication"
+              "name": "enableReplication",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Shows the Replication phase when `phasesetmode=\"custom\"`. On by default; `hide-enable-replication`\nswitches it off.",
+              "default": "true",
+              "attribute": "enablereplication"
             },
             {
               "kind": "field",
-              "name": "enableTranscription"
+              "name": "enableTranscription",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Shows the Transcription phase when `phasesetmode=\"custom\"`. On by default; `hide-enable-transcription`\nswitches it off.",
+              "default": "true",
+              "attribute": "enabletranscription"
             },
             {
               "kind": "field",
-              "name": "enableTranslation"
+              "name": "enableTranslation",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Shows the Translation phase when `phasesetmode=\"custom\"`. On by default; `hide-enable-translation`\nswitches it off.",
+              "default": "true",
+              "attribute": "enabletranslation"
             },
             {
               "kind": "field",
-              "name": "enableMutations"
+              "name": "enableMutations",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Shows the Mutations phase when `phasesetmode=\"custom\"`. On by default; `hide-enable-mutations`\nswitches it off.",
+              "default": "true",
+              "attribute": "enablemutations"
             },
             {
               "kind": "field",
@@ -315,66 +419,6 @@
               "readonly": true
             },
             {
-              "kind": "field",
-              "name": "_animationSpeed",
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
-              "name": "_crossPhaseMutations",
-              "privacy": "private"
-            },
-            {
-              "kind": "field",
-              "name": "_settingsObserver",
-              "privacy": "private",
-              "default": "new MutationObserver(() => this._syncSettings())"
-            },
-            {
-              "kind": "field",
-              "name": "_frames",
-              "privacy": "private",
-              "default": "new Set<number>()"
-            },
-            {
-              "kind": "field",
-              "name": "_connection",
-              "type": {
-                "text": "number"
-              },
-              "privacy": "private",
-              "default": "0"
-            },
-            {
-              "kind": "method",
-              "name": "nextFrame",
-              "parameters": [
-                {
-                  "name": "callback",
-                  "type": {
-                    "text": "() => void"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "_cancelFrames",
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
-              "name": "afterRender",
-              "parameters": [
-                {
-                  "name": "callback",
-                  "type": {
-                    "text": "() => void"
-                  }
-                }
-              ]
-            },
-            {
               "kind": "method",
               "name": "dataPending",
               "privacy": "protected"
@@ -386,68 +430,13 @@
             },
             {
               "kind": "method",
-              "name": "_syncSettings",
-              "privacy": "private"
-            },
-            {
-              "kind": "method",
               "name": "refreshDrawer",
               "description": "Tell the editor to read `options` and `actions` again."
             },
             {
               "kind": "method",
-              "name": "_setBooleanOption",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "write",
-                  "type": {
-                    "text": "(widget: Element, value: boolean) => void"
-                  }
-                },
-                {
-                  "name": "value",
-                  "type": {
-                    "text": "boolean"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "_readPhaseFlag",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "key",
-                  "type": {
-                    "text": "(typeof PHASE_ENABLE_KEYS)[number]"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "_setPhaseFlag",
-              "privacy": "private",
-              "parameters": [
-                {
-                  "name": "key",
-                  "type": {
-                    "text": "(typeof PHASE_ENABLE_KEYS)[number]"
-                  }
-                },
-                {
-                  "name": "value",
-                  "type": {
-                    "text": "boolean"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "restoreLessonDefaults"
+              "name": "restoreLessonDefaults",
+              "description": "Restore the default strand `TACGAAATT` and clear the target protein (editor action)."
             },
             {
               "kind": "method",
@@ -459,11 +448,13 @@
                     "text": "File"
                   }
                 }
-              ]
+              ],
+              "description": "Read a FASTA file (first record, 3 to 2000 bases) and return a function that makes it the template strand; throws with a message for an unusable file."
             },
             {
               "kind": "method",
-              "name": "exportFasta"
+              "name": "exportFasta",
+              "description": "The authored template strand as `dna-template-strand.fasta`, or `null` while there is none."
             },
             {
               "kind": "method",
@@ -475,7 +466,8 @@
                     "text": "string"
                   }
                 }
-              ]
+              ],
+              "description": "Open a visible phase (`Replication`, `Transcription`, `Translation`, `Mutations`); ignored while `canonicalphaseorder` locks it."
             },
             {
               "kind": "method",
@@ -487,25 +479,8 @@
                     "text": "string"
                   }
                 }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "startMoleculeDrag",
-              "parameters": [
-                {
-                  "name": "nativeEvent",
-                  "type": {
-                    "text": "DragEvent"
-                  }
-                },
-                {
-                  "name": "moleculeId",
-                  "type": {
-                    "text": "string"
-                  }
-                }
-              ]
+              ],
+              "description": "Use another template strand: in the editor it is written to the lesson, for learners it is shown only."
             },
             {
               "kind": "method",
@@ -557,104 +532,6 @@
                 }
               ],
               "description": "Delete the DNA template base at `index`."
-            },
-            {
-              "kind": "method",
-              "name": "showErrorAlert",
-              "parameters": [
-                {
-                  "name": "message",
-                  "type": {
-                    "text": "string"
-                  }
-                },
-                {
-                  "name": "onDismiss",
-                  "optional": true,
-                  "type": {
-                    "text": "() => void"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "setErrorAlertDismiss",
-              "parameters": [
-                {
-                  "name": "onDismiss",
-                  "type": {
-                    "text": "() => void"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "showWrongAminoAcidAlert"
-            },
-            {
-              "kind": "method",
-              "name": "focusMrnaInput",
-              "description": "Wait for render, then ask the navbar to focus its mRNA field."
-            },
-            {
-              "kind": "method",
-              "name": "playSlotSnapFade"
-            },
-            {
-              "kind": "method",
-              "name": "onTranscriptionCompleteReady"
-            },
-            {
-              "kind": "method",
-              "name": "focusActiveCodon"
-            },
-            {
-              "kind": "method",
-              "name": "onStopCodonReached"
-            },
-            {
-              "kind": "method",
-              "name": "onRibosomeFillComplete"
-            },
-            {
-              "kind": "method",
-              "name": "focusPolypeptide"
-            },
-            {
-              "kind": "method",
-              "name": "onTranslationComplete"
-            },
-            {
-              "kind": "method",
-              "name": "scaleAnimMs",
-              "return": {
-                "type": {
-                  "text": "number"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "ms",
-                  "type": {
-                    "text": "number"
-                  }
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "stopTimer"
-            },
-            {
-              "kind": "method",
-              "name": "phaseHintText",
-              "return": {
-                "type": {
-                  "text": "string | null"
-                }
-              }
             }
           ],
           "events": [
@@ -662,7 +539,235 @@
               "name": "optionschange",
               "type": {
                 "text": "Event"
-              }
+              },
+              "description": "Bubbles when the drawer settings or actions change, so the editor reads `options` and `actions` again."
+            }
+          ],
+          "attributes": [
+            {
+              "name": "animationspeed",
+              "type": {
+                "text": "number"
+              },
+              "description": "Speed factor of the replication, transcription and translation animations, from `0.5` to `2` in\nsteps of 0.1; other values are clamped and rounded.",
+              "default": "1",
+              "readonly": true,
+              "fieldName": "animationSpeed"
+            },
+            {
+              "name": "phasesetmode",
+              "type": {
+                "text": "\"all\" | \"custom\""
+              },
+              "description": "Which phases learners see: `all` shows Replication, Transcription, Translation and Mutations;\n`custom` leaves out those switched off with their `hide-enable-…` attribute.",
+              "default": "\"all\"",
+              "readonly": true,
+              "fieldName": "phaseSetMode"
+            },
+            {
+              "name": "mrna-input-mode",
+              "type": {
+                "text": "\"stepwise\" | \"batch\""
+              },
+              "description": "How learners enter the mRNA in Transcription: `stepwise` checks each base as it is typed; `batch`\nlets them type the whole sequence and checks it on Verify.",
+              "default": "\"stepwise\"",
+              "readonly": true,
+              "fieldName": "mrnaInputMode"
+            },
+            {
+              "name": "mrna-batch-verify-mode",
+              "type": {
+                "text": "\"instant\" | \"sequential\""
+              },
+              "description": "How `batch` input is checked on Verify, once the whole mRNA is typed: `instant` flashes the first\nwrong base; `sequential` animates base by base and stops there. A wrong entry clears the input.",
+              "default": "\"instant\"",
+              "readonly": true,
+              "fieldName": "mrnaBatchVerifyMode"
+            },
+            {
+              "name": "mutationgoalmode",
+              "type": {
+                "text": "\"sandbox\" | \"target-protein\""
+              },
+              "description": "Task of the Mutations phase: `sandbox` is free editing and never counts as finished;\n`target-protein` shows the data block's `mutationTargetProtein` as the goal, and Verify passes when\nthe strand codes for exactly that chain.",
+              "default": "\"sandbox\"",
+              "readonly": true,
+              "fieldName": "mutationGoalMode"
+            },
+            {
+              "name": "showinfocards",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "An info button on the canvas that shows the next step, such as which codon to match. On by default;\n`hide-info-cards` switches it off. Error alerts, completion messages and the goal still show.",
+              "default": "true",
+              "fieldName": "showInfoCards"
+            },
+            {
+              "name": "showsequencetab",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "The Sequence tab, where learners may type a template strand of their own (not saved). On by default;\n`hide-sequence-tab` switches it off, so learners keep the authored strand.",
+              "default": "true",
+              "fieldName": "showSequenceTab"
+            },
+            {
+              "name": "crossphasemutations",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Mutations edits replace the strand in every phase and reset Transcription and Translation progress.\nOn by default; with `hide-cross-phase-mutations`, edits stay in the Mutations phase.",
+              "default": "true",
+              "fieldName": "crossPhaseMutations"
+            },
+            {
+              "name": "markcodons",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Dividers between the triplets in Translation and Mutations. On by default; `hide-mark-codons`\nswitches them off.",
+              "default": "true",
+              "fieldName": "markCodons"
+            },
+            {
+              "name": "markstopcodons",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Highlights stop codons (display only; translation stops at them either way). On by default;\n`hide-mark-stop-codons` switches it off.",
+              "default": "true",
+              "fieldName": "markStopCodons"
+            },
+            {
+              "name": "canonicalphaseorder",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "When present, a later phase opens only after every earlier visible phase is finished (see the\nnotes); going back always works.",
+              "default": "false",
+              "fieldName": "canonicalPhaseOrder"
+            },
+            {
+              "name": "enablereplication",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Shows the Replication phase when `phasesetmode=\"custom\"`. On by default; `hide-enable-replication`\nswitches it off.",
+              "default": "true",
+              "fieldName": "enableReplication"
+            },
+            {
+              "name": "enabletranscription",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Shows the Transcription phase when `phasesetmode=\"custom\"`. On by default; `hide-enable-transcription`\nswitches it off.",
+              "default": "true",
+              "fieldName": "enableTranscription"
+            },
+            {
+              "name": "enabletranslation",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Shows the Translation phase when `phasesetmode=\"custom\"`. On by default; `hide-enable-translation`\nswitches it off.",
+              "default": "true",
+              "fieldName": "enableTranslation"
+            },
+            {
+              "name": "enablemutations",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Shows the Mutations phase when `phasesetmode=\"custom\"`. On by default; `hide-enable-mutations`\nswitches it off.",
+              "default": "true",
+              "fieldName": "enableMutations"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `enablereplication` off: no Replication phase when `phasesetmode=\"custom\"`.",
+              "name": "hide-enable-replication"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `enabletranscription` off: no Transcription phase when `phasesetmode=\"custom\"`.",
+              "name": "hide-enable-transcription"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `enabletranslation` off: no Translation phase when `phasesetmode=\"custom\"`.",
+              "name": "hide-enable-translation"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `enablemutations` off: no Mutations phase when `phasesetmode=\"custom\"`.",
+              "name": "hide-enable-mutations"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `showinfocards` off.",
+              "name": "hide-info-cards"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `showsequencetab` off.",
+              "name": "hide-sequence-tab"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `crossphasemutations` off.",
+              "name": "hide-cross-phase-mutations"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `markcodons` off.",
+              "name": "hide-mark-codons"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `markstopcodons` off.",
+              "name": "hide-mark-stop-codons"
+            },
+            {
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Switches `canonicalphaseorder` off, its default. WebWriter writes it when an author turns the order off.",
+              "name": "hide-canonical-phase-order"
+            },
+            {
+              "type": {
+                "text": "\"true\" | \"false\""
+              },
+              "description": "Whether learners may pan and zoom the canvas; only the value `\"false\"` stops them. Authors can always pan and zoom.",
+              "name": "allow-student-pan",
+              "default": "\"true\""
+            },
+            {
+              "name": "sequence-from",
+              "type": {
+                "text": "#id[signal]"
+              },
+              "description": "Reads a string signal, such as another simulation's `#id[sequence]`, and shows its A, C, G and T\nletters (up to 2000) as the template strand instead of the authored one while it has any. Nothing\nis written to the document. Reads a signal of shape string."
             }
           ],
           "superclass": {
@@ -670,6 +775,85 @@
             "package": "@webwriter/lit"
           },
           "summary": "Simulate DNA replication, transcription, and translation in phases, including animations.",
+          "signals": [
+            {
+              "name": "phase",
+              "shape": "string",
+              "description": "The open phase: `Replication`, `Transcription`, `Translation` or `Mutations`. Not stored in the document."
+            },
+            {
+              "name": "sequence",
+              "shape": "string",
+              "description": "The template strand the phases show, 3′ → 5′: the authored one, a `sequence-from` source's, or a\nlearner's own (typed in the Sequence tab, or mutated while `crossphasemutations` is on). Not stored."
+            },
+            {
+              "name": "complete",
+              "shape": "boolean",
+              "description": "True once every visible phase is finished; always false while Mutations is shown in `sandbox` mode. Resets on reload."
+            }
+          ],
+          "effects": [
+            {
+              "attribute": "sequence-from",
+              "accepts": [
+                "string"
+              ],
+              "description": "Reads a string signal, such as another simulation's `#id[sequence]`, and shows its A, C, G and T\nletters (up to 2000) as the template strand instead of the authored one while it has any. Nothing\nis written to the document."
+            }
+          ],
+          "dataBlocks": [
+            {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "$id": "https://cdn.jsdelivr.net/npm/@webwriter/dna-sim@2/schemas/lesson.schema.json",
+                "title": "DNA simulation lesson",
+                "description": "The lesson of a <webwriter-dna-simulation>: the template strand and the target protein of the Mutations task. Write all four keys. A block with only some of them, another format or another version is kept but ignored: the widget shows the default strand TACGAAATT (or the legacy dna-sequence and mutation-target-protein attributes) and does not write the block. An object with none of the four keys counts as no lesson yet, and the first edit writes all four. Unknown keys are kept.",
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "description": "Marks the block as a DNA simulation lesson.",
+                    "const": "webwriter-dna-simulation"
+                  },
+                  "version": {
+                    "description": "Version of the format; 1 is the only one.",
+                    "const": 1
+                  },
+                  "dnaSequence": {
+                    "description": "The template strand, 3′ → 5′, in A, C, G and T (lowercase is read as uppercase, other characters are dropped; \"\" shows no strand). Its mRNA is the complement (A → U, T → A, C → G, G → C), read in triplets from the first base to the first stop; there is no search for a start codon. Start with TAC (Met), add one triplet per amino acid, and end with a stop triplet (ATT, ATC or ACT) as the last bases: learners type an mRNA base for every template base, those after the stop included. Without a stop, translation runs to the last full triplet. Template triplets, the complements of the mRNA codons (N = any base): Met TAC; Ala CGN; Arg GCN, TCT, TCC; Asn TTA, TTG; Asp CTA, CTG; Cys ACA, ACG; Gln GTT, GTC; Glu CTT, CTC; Gly CCN; His GTA, GTG; Ile TAA, TAG, TAT; Leu AAT, AAC, GAN; Lys TTT, TTC; Phe AAA, AAG; Pro GGN; Ser AGN, TCA, TCG; Thr TGN; Trp ACC; Tyr ATA, ATG; Val CAN; Stop ATT, ATC, ACT. Any listed triplet works; for a real gene, write the complement of its actual coding strand, codon by codon (coding ATG AAA TGG → template TAC TTT ACC), since a synonymous triplet gives the same protein but not the real sequence.",
+                    "type": "string",
+                    "examples": [
+                      "TACCCATTTACCATT"
+                    ]
+                  },
+                  "mutationTargetProtein": {
+                    "description": "The protein that learners must reach in the Mutations phase when mutationgoalmode=\"target-protein\": three-letter amino-acid codes joined by \"-\" (any case and separator are read), without Stop, or \"\" for none. Codes: Ala, Arg, Asn, Asp, Cys, Gln, Glu, Gly, His, Ile, Leu, Lys, Met, Phe, Pro, Ser, Thr, Trp, Tyr, Val; one unknown code, Stop included, clears the goal. Verify passes when the edited strand codes for exactly this chain up to its first stop, so make it differ from the protein of dnaSequence. Verify checks only the protein, not how many or which edits learners made; its message names the number of steps. Ignored in sandbox mode; write \"\" there.",
+                    "type": "string",
+                    "examples": [
+                      "Met-Val",
+                      ""
+                    ]
+                  }
+                },
+                "dependentRequired": {
+                  "format": [
+                    "version",
+                    "dnaSequence",
+                    "mutationTargetProtein"
+                  ],
+                  "version": [
+                    "format"
+                  ],
+                  "dnaSequence": [
+                    "format"
+                  ],
+                  "mutationTargetProtein": [
+                    "format"
+                  ]
+                }
+              },
+              "description": "The lesson: the template strand and the target protein of the Mutations task."
+            }
+          ],
           "tagName": "webwriter-dna-simulation",
           "customElement": true
         }

@@ -97,37 +97,38 @@ import {
   type PhaseEnableFlags,
 } from "../model/widget-options"
 
+// The lesson (DNA sequence and target protein) is a JSON data block read through `jsonData`
+// (`LessonController`); settings are attributes read by the getters below. The widget is split into
+// controllers under `src/components/` (workspace, navbar, transcription, translation, enzymes, codon
+// drawer, mutation menu and edits, reset); each reaches the widget through a host interface.
+
 /**
- * Interactive simulation of DNA replication, transcription, translation and point mutations.
+ * Interactive DNA simulation of one gene for molecular-genetics lessons, in four phases. Replication,
+ * Transcription and Translation: learners pick the right enzyme from a toolkit with distractors
+ * (helicase, RNA polymerase, ribosome), watch the strand unzip, type the mRNA and add amino acids with a
+ * codon wheel. Mutations: they substitute, insert and delete template bases and see the protein change,
+ * optionally until it matches a target protein. Use one widget per gene or task. The lesson (template
+ * strand and target protein) is one child `<script type="application/json" slot="data">`; every
+ * setting is an attribute. Learner work is never saved to the document.
  *
- * Settings are persisted as attributes on the element; the lesson (DNA sequence and mutation
- * target protein) is stored as a JSON data block through `jsonData`. Learner progress is
- * transient and never written to the document. The widget is split into controllers under
- * `src/components/` (workspace, navbar, transcription, translation, enzymes, codon drawer,
- * mutation menu and edits, reset); each reaches the widget through a host interface.
- *
+ * @data {schemas/lesson.schema.json} - The lesson: the template strand and the target protein of the Mutations task.
+ * @attr {boolean} hide-enable-replication - Switches `enablereplication` off: no Replication phase when `phasesetmode="custom"`.
+ * @attr {boolean} hide-enable-transcription - Switches `enabletranscription` off: no Transcription phase when `phasesetmode="custom"`.
+ * @attr {boolean} hide-enable-translation - Switches `enabletranslation` off: no Translation phase when `phasesetmode="custom"`.
+ * @attr {boolean} hide-enable-mutations - Switches `enablemutations` off: no Mutations phase when `phasesetmode="custom"`.
+ * @attr {boolean} hide-info-cards - Switches `showinfocards` off.
+ * @attr {boolean} hide-sequence-tab - Switches `showsequencetab` off.
+ * @attr {boolean} hide-cross-phase-mutations - Switches `crossphasemutations` off.
+ * @attr {boolean} hide-mark-codons - Switches `markcodons` off.
+ * @attr {boolean} hide-mark-stop-codons - Switches `markstopcodons` off.
+ * @attr {boolean} hide-canonical-phase-order - Switches `canonicalphaseorder` off, its default. WebWriter writes it when an author turns the order off.
+ * @attr {"true" | "false"} [allow-student-pan="true"] - Whether learners may pan and zoom the canvas; only the value `"false"` stops them. Authors can always pan and zoom.
  * @part canvas - The pan and zoom area that shows the strands.
  * @part navbar - The tab and phase bar above the canvas.
- *
- * Theme: text follows `--ww-text-color` and `--ww-font-family`; the active tab, focus rings and
- * primary buttons follow `--ww-theme-accent-1`. Base colours stay fixed because they carry meaning.
- *
- * Keyboard: Tab reaches the toolkit, the canvas, bases (Mutations) and the codon reference.
- * On the canvas, arrow keys pan (Shift for larger steps), plus and minus zoom, 0 or Home recentre.
- * Enter or Space on a toolkit chip places the molecule; on an amino acid it places it on the
- * ribosome (Translation) or adds it to the goal (Mutations). Delete removes a placed enzyme.
- *
- * Print: the controls are hidden; a caption names the phase and the template strand.
- *
- * Files: a FASTA file (`.fasta`, `.fa`) imports as the template strand (first record; RNA is read as
- * DNA; 3 to 2000 bases of A, C, G, T). Export writes the authored strand as `.fasta` (3′ → 5′, named in
- * the header). Target protein and settings are not part of FASTA and stay unchanged on import.
- *
- * Signals: `phase` (string, the open phase), `sequence` (string, the template strand as shown, with a
- * learner's mutations) and `complete` (boolean, every visible phase finished).
- *
- * Effect: `sequence-from` takes a string signal and shows its A, C, G, T letters instead of the authored
- * sequence while it is not empty. Nothing is written to the document.
+ * @cssprop --ww-text-color - Text colour of the widget.
+ * @cssprop --ww-font-family - Font of the widget.
+ * @cssprop --ww-theme-accent-1 - Colour of the active tab, focus rings and primary buttons.
+ * @fires optionschange - Bubbles when the drawer settings or actions change, so the editor reads `options` and `actions` again.
  *
  * @summary Simulate DNA replication, transcription, and translation in phases, including animations.
  */
@@ -171,14 +172,38 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
   static convertFrom = {".fasta": "importFasta", ".fa": "importFasta"}
   static convertTo = {".fasta": "exportFasta"}
 
+  static signals = {
+    /** The open phase: `Replication`, `Transcription`, `Translation` or `Mutations`. Not stored in the document. */
+    phase: {shape: "string", label: "Phase"},
+    /**
+     * The template strand the phases show, 3′ → 5′: the authored one, a `sequence-from` source's, or a
+     * learner's own (typed in the Sequence tab, or mutated while `crossphasemutations` is on). Not stored.
+     */
+    sequence: {shape: "string", label: "DNA sequence"},
+    /** True once every visible phase is finished; always false while Mutations is shown in `sandbox` mode. Resets on reload. */
+    complete: {shape: "boolean", label: "All phases complete"},
+  }
+
   static effects = {
+    /**
+     * Reads a string signal, such as another simulation's `#id[sequence]`, and shows its A, C, G and T
+     * letters (up to 2000) as the template strand instead of the authored one while it has any. Nothing
+     * is written to the document.
+     */
     "sequence-from": {
-      label: (widget: {msg: MsgFn}) => widget.msg("DNA sequence from"),
+      label: "DNA sequence from",
+      accepts: ["string"],
       connect(this: WebwriterDnaSimulation, source: {get(): unknown}, lifetime: AbortSignal) {
         this.published.source.set(source)
         lifetime.addEventListener("abort", () => this.published.source.set(null), {once: true})
       },
     },
+  }
+
+  // The editor reads an effect label as text and does not call a function, so the instance gives the label in its language.
+  /** @internal */
+  get effects() {
+    return {"sequence-from": {...WebwriterDnaSimulation.effects["sequence-from"], label: this.msg("DNA sequence from")}}
   }
 
   get actions() {
@@ -248,52 +273,156 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
   layout = new LayoutController(this)
 
   published = new PublishedSignals()
-  /** Public read-only signals, stable for the life of the element. */
+  /** The published signals `phase`, `sequence` and `complete`, stable for the life of the element. */
   get signals() { return this.published.signals }
 
+  /** The open phase: `Replication`, `Transcription`, `Translation` or `Mutations`. Not saved; change it with `setPhase()`. */
   @state() accessor currentPhase = "Replication"
+  /** The template strand shown now: the authored one, a linked one or a learner's edit. Not saved. */
   @state() accessor dnaSequence = DEFAULT_DNA_SEQUENCE
   @state() accessor zoomLevel = 100
 
+  /**
+   * Template strand of the lesson, 3′ → 5′, as stored in the data block (`dnaSequence`). Setting it in
+   * the editor keeps only A, C, G and T and writes the block; `null` restores the default `TACGAAATT`.
+   */
   get lessonDnaSequence(): string { return this.lesson.value.dnaSequence }
   set lessonDnaSequence(value: string | null) {
     this.lesson.write({dnaSequence: value === null ? DEFAULT_DNA_SEQUENCE : sanitizeDnaSequence(value)})
   }
 
+  /**
+   * Target protein of the lesson as stored in the data block (`mutationTargetProtein`): three-letter
+   * amino-acid codes joined by `-`, such as `Met-Val`, or `""`. Setting it in the editor accepts any
+   * separator and case; a value with an unknown code is ignored.
+   */
   get lessonTargetProtein() { return this.lesson.value.mutationTargetProtein }
   set lessonTargetProtein(value: string | null) { this.mutationEdits.setTargetProtein(value) }
 
-  get animationSpeed() { return normalizeAnimationSpeed(this.getAttribute("animationspeed")) }
-  get phaseSetMode() { return readPhaseSetModeAttr(this) ?? DEFAULT_PHASE_SET_MODE }
-  get mrnaInputMode() { return readMrnaInputModeAttr(this) ?? DEFAULT_MRNA_INPUT_MODE }
-  get mrnaBatchVerifyMode() { return readMrnaBatchVerifyModeAttr(this) ?? DEFAULT_MRNA_BATCH_VERIFY_MODE }
-  get mutationGoalMode() { return readMutationGoalModeAttr(this) ?? "sandbox" }
+  /**
+   * Speed factor of the replication, transcription and translation animations, from `0.5` to `2` in
+   * steps of 0.1; other values are clamped and rounded.
+   * @attr animationspeed
+   * @default 1
+   */
+  get animationSpeed(): number { return normalizeAnimationSpeed(this.getAttribute("animationspeed")) }
+  /**
+   * Which phases learners see: `all` shows Replication, Transcription, Translation and Mutations;
+   * `custom` leaves out those switched off with their `hide-enable-…` attribute.
+   * @attr phasesetmode
+   * @default "all"
+   */
+  get phaseSetMode(): "all" | "custom" { return readPhaseSetModeAttr(this) ?? DEFAULT_PHASE_SET_MODE }
+  /**
+   * How learners enter the mRNA in Transcription: `stepwise` checks each base as it is typed; `batch`
+   * lets them type the whole sequence and checks it on Verify.
+   * @attr mrna-input-mode
+   * @default "stepwise"
+   */
+  get mrnaInputMode(): "stepwise" | "batch" { return readMrnaInputModeAttr(this) ?? DEFAULT_MRNA_INPUT_MODE }
+  /**
+   * How `batch` input is checked on Verify, once the whole mRNA is typed: `instant` flashes the first
+   * wrong base; `sequential` animates base by base and stops there. A wrong entry clears the input.
+   * @attr mrna-batch-verify-mode
+   * @default "instant"
+   */
+  get mrnaBatchVerifyMode(): "instant" | "sequential" { return readMrnaBatchVerifyModeAttr(this) ?? DEFAULT_MRNA_BATCH_VERIFY_MODE }
+  /**
+   * Task of the Mutations phase: `sandbox` is free editing and never counts as finished;
+   * `target-protein` shows the data block's `mutationTargetProtein` as the goal, and Verify passes when
+   * the strand codes for exactly that chain.
+   * @attr mutationgoalmode
+   * @default "sandbox"
+   */
+  get mutationGoalMode(): "sandbox" | "target-protein" { return readMutationGoalModeAttr(this) ?? "sandbox" }
+  /** The target protein of the lesson, as `lessonTargetProtein`. */
   get mutationTargetProtein() { return this.lesson.value.mutationTargetProtein }
 
-  get showInfoCards() { return readShowInfoCards(this) }
+  /**
+   * An info button on the canvas that shows the next step, such as which codon to match. On by default;
+   * `hide-info-cards` switches it off. Error alerts, completion messages and the goal still show.
+   * @attr showinfocards
+   * @default true
+   */
+  get showInfoCards(): boolean { return readShowInfoCards(this) }
   set showInfoCards(value: boolean) { this._setBooleanOption(writeShowInfoCards, value) }
-  get showSequenceTab() { return readShowSequenceTab(this) }
+  /**
+   * The Sequence tab, where learners may type a template strand of their own (not saved). On by default;
+   * `hide-sequence-tab` switches it off, so learners keep the authored strand.
+   * @attr showsequencetab
+   * @default true
+   */
+  get showSequenceTab(): boolean { return readShowSequenceTab(this) }
   set showSequenceTab(value: boolean) { this._setBooleanOption(writeShowSequenceTab, value) }
-  get crossPhaseMutations() { return readCrossPhaseMutations(this) }
+  /**
+   * Mutations edits replace the strand in every phase and reset Transcription and Translation progress.
+   * On by default; with `hide-cross-phase-mutations`, edits stay in the Mutations phase.
+   * @attr crossphasemutations
+   * @default true
+   */
+  get crossPhaseMutations(): boolean { return readCrossPhaseMutations(this) }
   set crossPhaseMutations(value: boolean) { this._setBooleanOption(writeCrossPhaseMutations, value) }
-  get markCodons() { return readMarkCodons(this) }
+  /**
+   * Dividers between the triplets in Translation and Mutations. On by default; `hide-mark-codons`
+   * switches them off.
+   * @attr markcodons
+   * @default true
+   */
+  get markCodons(): boolean { return readMarkCodons(this) }
   set markCodons(value: boolean) { this._setBooleanOption(writeMarkCodons, value) }
-  get markStopCodons() { return readMarkStopCodons(this) }
+  /**
+   * Highlights stop codons (display only; translation stops at them either way). On by default;
+   * `hide-mark-stop-codons` switches it off.
+   * @attr markstopcodons
+   * @default true
+   */
+  get markStopCodons(): boolean { return readMarkStopCodons(this) }
   set markStopCodons(value: boolean) { this._setBooleanOption(writeMarkStopCodons, value) }
-  get canonicalPhaseOrder() { return readCanonicalPhaseOrder(this) }
+  /**
+   * When present, a later phase opens only after every earlier visible phase is finished (see the
+   * notes); going back always works.
+   * @attr canonicalphaseorder
+   * @default false
+   */
+  get canonicalPhaseOrder(): boolean { return readCanonicalPhaseOrder(this) }
   set canonicalPhaseOrder(value: boolean) { this._setBooleanOption(writeCanonicalPhaseOrder, value) }
-  get allowStudentPan() { return booleanFromAttribute(this.getAttribute("allow-student-pan")) }
+  /** Whether learners may pan and zoom the canvas, as the `allow-student-pan` attribute says. */
+  get allowStudentPan(): boolean { return booleanFromAttribute(this.getAttribute("allow-student-pan")) }
   set allowStudentPan(value: boolean) {
     this._setBooleanOption((widget, on) => writePersistedBoolean(widget, "allow-student-pan", on), value)
   }
 
-  get enableReplication() { return this._readPhaseFlag("enableReplication") }
+  /**
+   * Shows the Replication phase when `phasesetmode="custom"`. On by default; `hide-enable-replication`
+   * switches it off.
+   * @attr enablereplication
+   * @default true
+   */
+  get enableReplication(): boolean { return this._readPhaseFlag("enableReplication") }
   set enableReplication(value: boolean) { this._setPhaseFlag("enableReplication", value) }
-  get enableTranscription() { return this._readPhaseFlag("enableTranscription") }
+  /**
+   * Shows the Transcription phase when `phasesetmode="custom"`. On by default; `hide-enable-transcription`
+   * switches it off.
+   * @attr enabletranscription
+   * @default true
+   */
+  get enableTranscription(): boolean { return this._readPhaseFlag("enableTranscription") }
   set enableTranscription(value: boolean) { this._setPhaseFlag("enableTranscription", value) }
-  get enableTranslation() { return this._readPhaseFlag("enableTranslation") }
+  /**
+   * Shows the Translation phase when `phasesetmode="custom"`. On by default; `hide-enable-translation`
+   * switches it off.
+   * @attr enabletranslation
+   * @default true
+   */
+  get enableTranslation(): boolean { return this._readPhaseFlag("enableTranslation") }
   set enableTranslation(value: boolean) { this._setPhaseFlag("enableTranslation", value) }
-  get enableMutations() { return this._readPhaseFlag("enableMutations") }
+  /**
+   * Shows the Mutations phase when `phasesetmode="custom"`. On by default; `hide-enable-mutations`
+   * switches it off.
+   * @attr enablemutations
+   * @default true
+   */
+  get enableMutations(): boolean { return this._readPhaseFlag("enableMutations") }
   set enableMutations(value: boolean) { this._setPhaseFlag("enableMutations", value) }
 
   /** Sequence the Mutations tab displays and edits. */
@@ -335,6 +464,7 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
     this._cancelFrames()
   }
 
+  /** @internal */
   nextFrame(callback: () => void) {
     if (!this.isConnected) return
     const frame = requestAnimationFrame(() => {
@@ -349,6 +479,7 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
     this._frames.clear()
   }
 
+  /** @internal */
   afterRender(callback: () => void) {
     const connection = this._connection
     void this.updateComplete.then(() => {
@@ -433,26 +564,32 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
     this.mutationMenu.reposition()
   }
 
+  /** Restore the default strand `TACGAAATT` and clear the target protein (editor action). */
   restoreLessonDefaults() {
     this.lesson.restoreDefaults()
   }
 
+  /** Read a FASTA file (first record, 3 to 2000 bases) and return a function that makes it the template strand; throws with a message for an unusable file. */
   importFasta(file: File) {
     return importFastaFile(this, file)
   }
 
+  /** The authored template strand as `dna-template-strand.fasta`, or `null` while there is none. */
   exportFasta() {
     return exportFastaFile(this)
   }
 
+  /** Open a visible phase (`Replication`, `Transcription`, `Translation`, `Mutations`); ignored while `canonicalphaseorder` locks it. */
   setPhase(phase: string) {
     this.flow.setPhase(phase)
   }
 
+  /** Use another template strand: in the editor it is written to the lesson, for learners it is shown only. */
   setDnaSequence(value: string) {
     this.flow.setDnaSequence(value)
   }
 
+  /** @internal */
   startMoleculeDrag(nativeEvent: DragEvent, moleculeId: string) {
     const molecule = moleculeById(this.msg, moleculeId)
     if (molecule) this.moleculeDrag.onDragStart(nativeEvent, molecule)
@@ -475,21 +612,24 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
 
   // ── Host interfaces of the controllers ────────────────────────────────────
 
+  /** @internal */
   showErrorAlert(message: string, onDismiss?: () => void) {
     this.alerts.showError(message, onDismiss)
   }
 
+  /** @internal */
   setErrorAlertDismiss(onDismiss: () => void) {
     this.alerts.setErrorDismiss(onDismiss)
   }
 
+  /** @internal */
   showWrongAminoAcidAlert() {
     this.showErrorAlert(
       this.msg("That amino acid does not match the current codon. Check the codon wheel and try again."),
     )
   }
 
-  /** Wait for render, then ask the navbar to focus its mRNA field. */
+  /** Wait for render, then ask the navbar to focus its mRNA field. @internal */
   focusMrnaInput() {
     this.afterRender(() => {
       const navbar = this.renderRoot.querySelector("dna-simulation-navbar")
@@ -497,42 +637,52 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
     })
   }
 
+  /** @internal */
   playSlotSnapFade() {
     this.moleculeDrag.playSlotSnapFade()
   }
 
+  /** @internal */
   onTranscriptionCompleteReady() {
     this.enzymes.maybeStartPolymeraseExit()
   }
 
+  /** @internal */
   focusActiveCodon() {
     this.afterRender(() => this.codonDrawer.centerOnActiveCodon())
   }
 
+  /** @internal */
   onStopCodonReached() {
     this.translation.releaseTrnasAtStop()
   }
 
+  /** @internal */
   onRibosomeFillComplete() {
     this.translation.beginRibosomeSplit()
   }
 
+  /** @internal */
   focusPolypeptide() {
     this.afterRender(() => this.codonDrawer.centerOnPolypeptide())
   }
 
+  /** @internal */
   onTranslationComplete() {
     this.flow.onTranslationComplete()
   }
 
+  /** @internal */
   scaleAnimMs(ms: number): number {
     return this.flow.scaleAnimMs(ms)
   }
 
+  /** @internal */
   stopTimer() {
     this.flow.stopTimer()
   }
 
+  /** @internal */
   phaseHintText(): string | null {
     return phaseHintText(this.msg, {
       currentPhase: this.currentPhase,

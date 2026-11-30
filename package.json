@@ -192,6 +192,7 @@
     "./editing-config.json": "./editing-config.json",
     "./snippets/dna-simulation.html": "./snippets/dna-simulation.html",
     "./custom-elements.json": "./custom-elements.json",
+    "./schemas/*": "./schemas/*",
     "./tests/data.*": {
       "source": "./tests/data.test.ts",
       "default": "./dist/tests/data.*"
