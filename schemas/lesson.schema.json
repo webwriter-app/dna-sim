@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cdn.jsdelivr.net/npm/@webwriter/dna-sim@2/schemas/lesson.schema.json",
+  "title": "DNA simulation lesson",
+  "description": "The lesson of a <webwriter-dna-simulation>: the template strand and the target protein of the Mutations task. Write all four keys. A block with only some of them, another format or another version is kept but ignored: the widget shows the default strand TACGAAATT (or the legacy dna-sequence and mutation-target-protein attributes) and does not write the block. An object with none of the four keys counts as no lesson yet, and the first edit writes all four. Unknown keys are kept.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "description": "Marks the block as a DNA simulation lesson.",
+      "const": "webwriter-dna-simulation"
+    },
+    "version": {
+      "description": "Version of the format; 1 is the only one.",
+      "const": 1
+    },
+    "dnaSequence": {
+      "description": "The template strand, 3′ → 5′, in A, C, G and T (lowercase is read as uppercase, other characters are dropped; \"\" shows no strand). Its mRNA is the complement (A → U, T → A, C → G, G → C), read in triplets from the first base to the first stop; there is no search for a start codon. Start with TAC (Met), add one triplet per amino acid, and end with a stop triplet (ATT, ATC or ACT) as the last bases: learners type an mRNA base for every template base, those after the stop included. Without a stop, translation runs to the last full triplet. Template triplets, the complements of the mRNA codons (N = any base): Met TAC; Ala CGN; Arg GCN, TCT, TCC; Asn TTA, TTG; Asp CTA, CTG; Cys ACA, ACG; Gln GTT, GTC; Glu CTT, CTC; Gly CCN; His GTA, GTG; Ile TAA, TAG, TAT; Leu AAT, AAC, GAN; Lys TTT, TTC; Phe AAA, AAG; Pro GGN; Ser AGN, TCA, TCG; Thr TGN; Trp ACC; Tyr ATA, ATG; Val CAN; Stop ATT, ATC, ACT. Any listed triplet works; for a real gene, write the complement of its actual coding strand, codon by codon (coding ATG AAA TGG → template TAC TTT ACC), since a synonymous triplet gives the same protein but not the real sequence.",
+      "type": "string",
+      "examples": ["TACCCATTTACCATT"]
+    },
+    "mutationTargetProtein": {
+      "description": "The protein that learners must reach in the Mutations phase when mutationgoalmode=\"target-protein\": three-letter amino-acid codes joined by \"-\" (any case and separator are read), without Stop, or \"\" for none. Codes: Ala, Arg, Asn, Asp, Cys, Gln, Glu, Gly, His, Ile, Leu, Lys, Met, Phe, Pro, Ser, Thr, Trp, Tyr, Val; one unknown code, Stop included, clears the goal. Verify passes when the edited strand codes for exactly this chain up to its first stop, so make it differ from the protein of dnaSequence. Verify checks only the protein, not how many or which edits learners made; its message names the number of steps. Ignored in sandbox mode; write \"\" there.",
+      "type": "string",
+      "examples": ["Met-Val", ""]
+    }
+  },
+  "dependentRequired": {
+    "format": ["version", "dnaSequence", "mutationTargetProtein"],
+    "version": ["format"],
+    "dnaSequence": ["format"],
+    "mutationTargetProtein": ["format"]
+  }
+}

@@ -73,6 +73,18 @@ describe("<webwriter-dna-simulation> FASTA import and export", function () {
 describe("<webwriter-dna-simulation> signals and effects", function () {
   afterEach(reset)
 
+  it("declares the shapes of its signals and of the signal its effect reads", async function () {
+    const el = await mount({content: content()})
+    const shapes = Object.fromEntries(Object.entries(WebwriterDnaSimulation.signals).map(([name, {shape}]) => [name, shape]))
+    assert.deepEqual(shapes, {phase: "string", sequence: "string", complete: "boolean"})
+    assert.deepEqual(Object.keys(el.signals), Object.keys(shapes))
+    assert.deepEqual(WebwriterDnaSimulation.effects["sequence-from"].accepts, ["string"])
+    const effect = el.effects["sequence-from"]
+    assert.typeOf(effect.label, "string")
+    assert.deepEqual(effect.accepts, ["string"])
+    assert.strictEqual(effect.connect, WebwriterDnaSimulation.effects["sequence-from"].connect)
+  })
+
   it("publishes stable phase, sequence and complete signals", async function () {
     const el = await mount({content: content()})
     const signals = el.signals
