@@ -1,6 +1,6 @@
 <!-- webwriter:metadata:start -->
-# DNA Simulation (`@webwriter/dna-sim@2.1.2`)
-[License: MIT](LICENSE) · Version 2.1.2 · `npm install @webwriter/dna-sim`
+# DNA Simulation (`@webwriter/dna-sim@2.2.0`)
+[License: MIT](LICENSE) · Version 2.2.0 · `npm install @webwriter/dna-sim`
 
 Explore DNA structure and genetics through interactive simulations.
 <!-- webwriter:metadata:end -->

@@ -1,6 +1,6 @@
 {
   "name": "@webwriter/dna-sim",
-  "version": "2.1.2",
+  "version": "2.2.0",
   "repository": "https://github.com/webwriter-app/dna-sim",
   "description": "Explore DNA structure and genetics through interactive simulations.",
   "keywords": [
