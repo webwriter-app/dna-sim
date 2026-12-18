@@ -61,6 +61,7 @@ export function renderEnzymeSlot(
     const codonIndex = vm.translation?.codonIndex ?? 0
     return html`
       <div
+        role="img"
         class="molecule-drop-slot molecule-drop-slot--codon ${drop.hover ? "is-hover" : ""} ${feedbackClass} ${drop.snappingOut ? "is-snapping-out" : ""}"
         style="${codonSlotStyle(codonIndex, strandH)}"
         aria-label="${msg("Translation codon")}"
@@ -80,6 +81,7 @@ export function renderEnzymeSlot(
 
   return html`
     <div
+      role="img"
       class="molecule-drop-slot ${drop.hover ? "is-hover" : ""} ${feedbackClass} ${drop.snappingOut ? "is-snapping-out" : ""}"
       style="${slotStyle(rect)}"
       aria-label="${label}"

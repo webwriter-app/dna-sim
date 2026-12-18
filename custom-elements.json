@@ -53,38 +53,6 @@
             },
             {
               "kind": "field",
-              "name": "optionGroups",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{ lesson: {label: (widget: {msg: MsgFn}) => widget.msg(\"Lesson\")}, phases: {label: (widget: {msg: MsgFn}) => widget.msg(\"Phases\")}, transcription: {label: (widget: {msg: MsgFn}) => widget.msg(\"Transcription\")}, mutations: {label: (widget: {msg: MsgFn}) => widget.msg(\"Mutations\")}, display: {label: (widget: {msg: MsgFn}) => widget.msg(\"Display\")}, advanced: {label: (widget: {msg: MsgFn}) => widget.msg(\"Advanced\"), advanced: true}, }"
-            },
-            {
-              "kind": "field",
-              "name": "convertFrom",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{\".fasta\": \"importFasta\", \".fa\": \"importFasta\"}"
-            },
-            {
-              "kind": "field",
-              "name": "convertTo",
-              "type": {
-                "text": "object"
-              },
-              "static": true,
-              "default": "{\".fasta\": \"exportFasta\"}"
-            },
-            {
-              "kind": "field",
-              "name": "actions",
-              "readonly": true
-            },
-            {
-              "kind": "field",
               "name": "options",
               "readonly": true
             },
@@ -189,12 +157,6 @@
               "kind": "field",
               "name": "published",
               "default": "new PublishedSignals()"
-            },
-            {
-              "kind": "field",
-              "name": "signals",
-              "description": "The published signals `phase`, `sequence` and `complete`, stable for the life of the element.",
-              "readonly": true
             },
             {
               "kind": "field",
@@ -420,18 +382,8 @@
             },
             {
               "kind": "method",
-              "name": "dataPending",
-              "privacy": "protected"
-            },
-            {
-              "kind": "method",
-              "name": "dataError",
-              "privacy": "protected"
-            },
-            {
-              "kind": "method",
               "name": "refreshDrawer",
-              "description": "Tell the editor to read `options` and `actions` again."
+              "description": "Tell the editor to read `options` again."
             },
             {
               "kind": "method",
@@ -443,9 +395,9 @@
               "name": "importFasta",
               "parameters": [
                 {
-                  "name": "file",
+                  "name": "[file]",
                   "type": {
-                    "text": "File"
+                    "text": "File[]"
                   }
                 }
               ],
@@ -540,7 +492,7 @@
               "type": {
                 "text": "Event"
               },
-              "description": "Bubbles when the drawer settings or actions change, so the editor reads `options` and `actions` again."
+              "description": "Bubbles when a drawer control changes so the editor can read `options` again."
             }
           ],
           "attributes": [

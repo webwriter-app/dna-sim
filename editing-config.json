@@ -299,14 +299,7 @@
       "ha": "Kwaikwayon DNA",
       "af": "DNS-simulasie"
     },
-    "uninsertable": true,
-    "importFormats": [
-      ".fasta",
-      ".fa"
-    ],
-    "exportFormats": [
-      ".fasta"
-    ]
+    "uninsertable": true
   },
   "./snippets/dna-simulation": {
     "label": {

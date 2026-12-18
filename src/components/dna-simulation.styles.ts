@@ -10,7 +10,7 @@ export const widgetStyles = css`
     --color-uracil:   #e07428;
     --dna-navbar-height: 0px;
     --dna-anim-speed: 1;
-    --dna-accent: var(--ww-theme-accent-1, var(--sl-color-primary-600, #2563eb));
+    --dna-accent: var(--ww-theme-accent-1, var(--sl-color-primary-700, #2563eb));
     --dna-text: var(--ww-text-color, #334155);
 
     font-family: var(--ww-font-family, var(--sl-font-sans, sans-serif));
