@@ -34,12 +34,12 @@ describe("<webwriter-dna-simulation> language", function () {
     assert.equal(german.msg("Replication"), "Replikation")
     assert.include(phaseText(englishNav), "Replication")
     assert.include(phaseText(germanNav), "Replikation")
-    assert.equal((english.options as any).enableReplication.label._, "Replication")
-    assert.equal((german.options as any).enableReplication.label._, "Replikation")
+    assert.equal((english.options as any).phases.controls.enableReplication.label._, "Replication")
+    assert.equal((german.options as any).phases.controls.enableReplication.label._, "Replikation")
     germanSection.lang = "en-GB"
-    await until(() => (german.options as any).enableReplication.label._ === "Replication")
-    assert.equal((german.options as any).enableReplication.label._, "Replication")
-    assert.equal((english.options as any).enableReplication.label._, "Replication")
+    await until(() => (german.options as any).phases.controls.enableReplication.label._ === "Replication")
+    assert.equal((german.options as any).phases.controls.enableReplication.label._, "Replication")
+    assert.equal((english.options as any).phases.controls.enableReplication.label._, "Replication")
     assert.isFalse(german.hasAttribute("lang"))
   })
 
@@ -62,7 +62,8 @@ describe("<webwriter-dna-simulation> language", function () {
   it("regional and script locales reach the drawer and simulation", async function () {
     const cases = [
       ["fr-CA", "fr", "Réplication"],
-      ["pt", "pt-PT", "Replicação"],
+      ["pt", "pt", "Replicação"],
+      ["pt-PT", "pt-PT", "Replicação"],
       ["pt-BR", "pt-BR", "Replicação"],
       ["zh-TW", "zh-Hant", "複製"],
     ]
@@ -74,7 +75,7 @@ describe("<webwriter-dna-simulation> language", function () {
       await ready(widget)
       const navbar = await navbarOf(widget)
       assert.equal(widget.localize.getLocale(), catalog, `${language} resolved ${widget.localize.getLocale()}`)
-      assert.equal((widget.options as any).enableReplication.label._, label, `drawer label for ${language}`)
+      assert.equal((widget.options as any).phases.controls.enableReplication.label._, label, `drawer label for ${language}`)
       assert.include(phaseText(navbar), label, `navbar label for ${language}`)
     }
   })

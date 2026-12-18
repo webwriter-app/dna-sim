@@ -1,6 +1,6 @@
 <!-- webwriter:metadata:start -->
-# DNA Simulation (`@webwriter/dna-sim@2.2.0`)
-[License: MIT](LICENSE) · Version 2.2.0 · `npm install @webwriter/dna-sim`
+# DNA Simulation (`@webwriter/dna-sim@2.3.0`)
+[License: MIT](LICENSE) · Version 2.3.0 · `npm install @webwriter/dna-sim`
 
 Explore DNA structure and genetics through interactive simulations.
 <!-- webwriter:metadata:end -->
@@ -157,7 +157,6 @@ setting is an attribute. Learner work is never saved to the document.
 - `complete` (boolean): True once every visible phase is finished; always false while Mutations is shown in `sandbox` mode. Resets on reload.
 
 **Properties:**
-- `signals`: The published signals `phase`, `sequence` and `complete`, stable for the life of the element.
 - `currentPhase`: The open phase: `Replication`, `Transcription`, `Translation` or `Mutations`. Not saved; change it with `setPhase()`.
 - `dnaSequence`: The template strand shown now: the authored one, a linked one or a learner's edit. Not saved.
 - `lessonDnaSequence`: Template strand of the lesson, 3′ → 5′, as stored in the data block (`dnaSequence`). Setting it in the editor keeps only A, C, G and T and writes the block; `null` restores the default `TACGAAATT`.
@@ -167,7 +166,7 @@ setting is an attribute. Learner work is never saved to the document.
 - `mutationsSequence`: Sequence the Mutations tab displays and edits.
 
 **Events:**
-- `optionschange`: Bubbles when the drawer settings or actions change, so the editor reads `options` and `actions` again.
+- `optionschange`: Bubbles when a drawer control changes so the editor can read `options` again.
 
 **CSS parts:**
 - `canvas`: The pan and zoom area that shows the strands.
@@ -179,9 +178,9 @@ setting is an attribute. Learner work is never saved to the document.
 - `--ww-theme-accent-1`: Colour of the active tab, focus rings and primary buttons.
 
 **Methods:**
-- `refreshDrawer()`: Tell the editor to read `options` and `actions` again.
+- `refreshDrawer()`: Tell the editor to read `options` again.
 - `restoreLessonDefaults()`: Restore the default strand `TACGAAATT` and clear the target protein (editor action).
-- `importFasta(file)`: Read a FASTA file (first record, 3 to 2000 bases) and return a function that makes it the template strand; throws with a message for an unusable file.
+- `importFasta([file])`: Read a FASTA file (first record, 3 to 2000 bases) and return a function that makes it the template strand; throws with a message for an unusable file.
 - `exportFasta()`: The authored template strand as `dna-template-strand.fasta`, or `null` while there is none.
 - `setPhase(phase)`: Open a visible phase (`Replication`, `Transcription`, `Translation`, `Mutations`); ignored while `canonicalphaseorder` locks it.
 - `setDnaSequence(value)`: Use another template strand: in the editor it is written to the lesson, for learners it is shown only.
@@ -189,7 +188,7 @@ setting is an attribute. Learner work is never saved to the document.
 - `insertBase(index, base)`: Insert a DNA template base before `index`.
 - `deleteBase(index)`: Delete the DNA template base at `index`.
 
-**Editing config:** `label: DNA Simulation` · `uninsertable: true` · `importFormats: .fasta, .fa` · `exportFormats: .fasta`
+**Editing config:** `label: DNA Simulation` · `uninsertable: true`
 
 ## Examples
 Markup from the package's snippets: the most complete example of each widget variant, and one from each snippet. `…` marks a data URL shortened to its media type. Copy the structure and attribute encoding, then replace the content.
@@ -212,4 +211,4 @@ Examples and templates that WebWriter inserts as they are: DNA Simulation (`@web
 <!-- webwriter:reference:end -->
 
 ---
-*Generated with @webwriter/build@1.16.0*
+*Generated with @webwriter/build@2.0.0*

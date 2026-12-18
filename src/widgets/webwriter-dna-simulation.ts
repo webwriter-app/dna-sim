@@ -1,3 +1,4 @@
+import { checkFileSize } from "@webwriter/widget/messages/shared"
 import {html, type PropertyValues} from "lit"
 import {LitElementWw} from "@webwriter/lit"
 import {customElement, state} from "lit/decorators.js"
@@ -128,7 +129,7 @@ import {
  * @cssprop --ww-text-color - Text colour of the widget.
  * @cssprop --ww-font-family - Font of the widget.
  * @cssprop --ww-theme-accent-1 - Colour of the active tab, focus rings and primary buttons.
- * @fires optionschange - Bubbles when the drawer settings or actions change, so the editor reads `options` and `actions` again.
+ * @fires optionschange - Bubbles when a drawer control changes so the editor can read `options` again.
  *
  * @summary Simulate DNA replication, transcription, and translation in phases, including animations.
  */
@@ -160,66 +161,34 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
     "sl-popup": SlPopup,
   }
 
-  static optionGroups = {
-    lesson: {label: (widget: {msg: MsgFn}) => widget.msg("Lesson")},
-    phases: {label: (widget: {msg: MsgFn}) => widget.msg("Phases")},
-    transcription: {label: (widget: {msg: MsgFn}) => widget.msg("Transcription")},
-    mutations: {label: (widget: {msg: MsgFn}) => widget.msg("Mutations")},
-    display: {label: (widget: {msg: MsgFn}) => widget.msg("Display")},
-    advanced: {label: (widget: {msg: MsgFn}) => widget.msg("Advanced"), advanced: true},
+
+  private connectSource(source: {get(): unknown}, lifetime: AbortSignal) {
+    this.published.source.set(source)
+    lifetime.addEventListener("abort", () => this.published.source.set(null), {once: true})
   }
 
-  static convertFrom = {".fasta": "importFasta", ".fa": "importFasta"}
-  static convertTo = {".fasta": "exportFasta"}
-
-  static signals = {
-    /** The open phase: `Replication`, `Transcription`, `Translation` or `Mutations`. Not stored in the document. */
-    phase: {shape: "string", label: "Phase"},
-    /**
-     * The template strand the phases show, 3′ → 5′: the authored one, a `sequence-from` source's, or a
-     * learner's own (typed in the Sequence tab, or mutated while `crossphasemutations` is on). Not stored.
-     */
-    sequence: {shape: "string", label: "DNA sequence"},
-    /** True once every visible phase is finished; always false while Mutations is shown in `sandbox` mode. Resets on reload. */
-    complete: {shape: "boolean", label: "All phases complete"},
-  }
-
-  static effects = {
-    /**
-     * Reads a string signal, such as another simulation's `#id[sequence]`, and shows its A, C, G and T
-     * letters (up to 2000) as the template strand instead of the authored one while it has any. Nothing
-     * is written to the document.
-     */
-    "sequence-from": {
-      label: "DNA sequence from",
-      accepts: ["string"],
-      connect(this: WebwriterDnaSimulation, source: {get(): unknown}, lifetime: AbortSignal) {
-        this.published.source.set(source)
-        lifetime.addEventListener("abort", () => this.published.source.set(null), {once: true})
-      },
-    },
-  }
-
-  // The editor reads an effect label as text and does not call a function, so the instance gives the label in its language.
-  /** @internal */
   get effects() {
-    return {"sequence-from": {...WebwriterDnaSimulation.effects["sequence-from"], label: this.msg("DNA sequence from")}}
-  }
-
-  get actions() {
     return {
-      restoreLessonDefaults: {
-        label: {_: this.msg("Restore default sequence and target")},
-        group: "lesson",
-        disabled: !this.lesson.canEdit,
-        confirm: {_: this.msg("Restore the default DNA sequence and clear the protein target?")},
+      /**
+       * Reads a string signal, such as another simulation's `#id[sequence]`, and shows its A, C, G and T
+       * letters (up to 2000) as the template strand instead of the authored one while it has any. Nothing
+       * is written to the document.
+       */
+      "sequence-from": {
+        label: this.msg("DNA sequence from"),
+        accepts: ["string"],
+        connect: this.connectSource,
       },
     }
   }
 
   get options() {
-    return lessonOptions(this.msg, this.phaseFlags, this.phaseSetMode, this.mrnaInputMode,
-      this.mutationGoalMode === "target-protein", this.lesson.canEdit)
+    return {
+      importFasta: { type: "file" as const, accept: ".fasta,.fa", label: { _: "Import FASTA", de: "FASTA importieren" } },
+      exportFasta: { type: "button" as const, label: { _: "Export FASTA", de: "FASTA exportieren" } },
+      ...lessonOptions(this.msg, this.phaseFlags, this.phaseSetMode, this.mrnaInputMode,
+        this.mutationGoalMode === "target-protein", this.lesson.canEdit),
+    }
   }
 
   protected localize = localizer(this, {
@@ -273,8 +242,17 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
   layout = new LayoutController(this)
 
   published = new PublishedSignals()
-  /** The published signals `phase`, `sequence` and `complete`, stable for the life of the element. */
-  get signals() { return this.published.signals }
+  readonly signals = {
+    /** The open phase: `Replication`, `Transcription`, `Translation` or `Mutations`. Not stored in the document. */
+    phase: {signal: this.published.signals.phase, shape: "string", label: "Phase"},
+    /**
+     * The template strand the phases show, 3′ → 5′: the authored one, a `sequence-from` source's, or a
+     * learner's own (typed in the Sequence tab, or mutated while `crossphasemutations` is on). Not stored.
+     */
+    sequence: {signal: this.published.signals.sequence, shape: "string", label: "DNA sequence"},
+    /** True once every visible phase is finished; always false while Mutations is shown in `sandbox` mode. Resets on reload. */
+    complete: {signal: this.published.signals.complete, shape: "boolean", label: "All phases complete"},
+  }
 
   /** The open phase: `Replication`, `Transcription`, `Translation` or `Mutations`. Not saved; change it with `setPhase()`. */
   @state() accessor currentPhase = "Replication"
@@ -445,8 +423,19 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
   private _frames = new Set<number>()
   private _connection = 0
 
+  #unsubscribe?: () => void
+
   connectedCallback() {
     super.connectedCallback()
+    let last = this.widgetRuntime.getSnapshot()
+    this.#unsubscribe = this.widgetRuntime.subscribe(() => {
+      const current = this.widgetRuntime.getSnapshot()
+      const pending = !current.dataReady && last.dataReady
+      const changed = pending || current.dataError !== last.dataError || current.dataReady !== last.dataReady
+      last = current
+      if (pending) this.lesson.sync(true)
+      if (changed) this.refreshDrawer()
+    })
     this.currentPhase = this.view.visiblePhases[0]
     this.navbar.activeTab = "phasen"
     this.lesson.sync(true)
@@ -456,6 +445,7 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
   }
 
   disconnectedCallback() {
+    this.#unsubscribe?.()
     super.disconnectedCallback()
     this._connection++
     this._settingsObserver.disconnect()
@@ -487,15 +477,6 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
     })
   }
 
-  protected override dataPending() {
-    this.lesson.sync(true)
-    this.refreshDrawer()
-  }
-
-  protected override dataError() {
-    this.refreshDrawer()
-  }
-
   private _syncSettings() {
     this.lesson.sync()
     const speed = this.animationSpeed
@@ -516,7 +497,7 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
     this.refreshDrawer()
   }
 
-  /** Tell the editor to read `options` and `actions` again. */
+  /** Tell the editor to read `options` again. */
   refreshDrawer() {
     if (this.isConnected) this.dispatchEvent(new Event("optionschange", {bubbles: true}))
   }
@@ -570,7 +551,8 @@ export class WebwriterDnaSimulation extends LitElementWw implements Transcriptio
   }
 
   /** Read a FASTA file (first record, 3 to 2000 bases) and return a function that makes it the template strand; throws with a message for an unusable file. */
-  importFasta(file: File) {
+  async importFasta([file]: File[]) {
+    await checkFileSize(this, file)
     return importFastaFile(this, file)
   }
 

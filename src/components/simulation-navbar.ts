@@ -223,7 +223,7 @@ export class DnaSimulationNavbar extends LitElementWw {
             this._emit({action: "mrna-input", value: (e.target as SlInput).value as string})}
           @sl-clear=${() => this._emit({action: "mrna-clear"})}
           @keydown=${(e: KeyboardEvent) => {
-            if (e.key === "Enter") this._emit({action: "mrna-enter"})
+            if (e.key === "Enter" && !e.isComposing && !e.defaultPrevented) this._emit({action: "mrna-enter"})
           }}>
         </sl-input>
         <div class="base-buttons">

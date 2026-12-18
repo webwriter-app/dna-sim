@@ -71,7 +71,7 @@ describe("<webwriter-dna-simulation> lesson data", function () {
   it("restore action and disconnect/reconnect resynchronize lesson state", async function () {
     const el = await mount({content: dataBlock(lessonData({dnaSequence: "ATGCCC", mutationTargetProtein: "Met Ala", extension: "preserve"}))})
     const block = el.querySelector('script[slot="data"]')!
-    const action = el.actions.restoreLessonDefaults
+    const action = el.options.lesson.controls.restoreLessonDefaults
     el.restoreLessonDefaults()
     await ready(el)
     assert.equal(el.lessonDnaSequence, "TACGAAATT")
@@ -101,13 +101,13 @@ describe("<webwriter-dna-simulation> lesson data", function () {
     el.lessonDnaSequence = "CCC"
     await ready(el)
     assert.equal(el.querySelector('script[slot="data"]')!.textContent, text)
-    assert.isTrue(el.actions.restoreLessonDefaults.disabled)
+    assert.isTrue(el.options.lesson.controls.restoreLessonDefaults.disabled)
   })
 
   it("options and action descriptors are available and editable options persist", async function () {
     const el = await mount({attrs: {showinfocards: "false"}})
     assert.isFalse(el.showInfoCards, 'showinfocards="false" was not read as false')
-    const actions = el.actions
+    const actions = el.options.lesson.controls
     el.showInfoCards = true
     await ready(el)
     assert.isTrue(el.showInfoCards)
@@ -121,7 +121,7 @@ describe("<webwriter-dna-simulation> lesson data", function () {
     assert.isTrue(el.hasAttribute("hide-info-cards"))
     assert.isFalse(el.enableTranslation)
     assert.isOk(el.options)
-    assert.isOk(el.optionGroups?.lesson)
+    assert.isOk(el.options.lesson)
     assert.isOk(actions?.restoreLessonDefaults)
   })
 })
